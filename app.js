@@ -173,6 +173,8 @@
     renderChannels();
     renderMessages();
     restoreDraft();
+    var chList = document.querySelector('.channels');
+    if (chList) chList.classList.remove('open');
     $('input').focus();
   }
 
@@ -828,6 +830,7 @@
     $('btn-image').addEventListener('click', function () { openModal('image-modal'); setTimeout(function () { $('image-prompt').focus(); }, 50); });
 
     $('team-toggle').addEventListener('click', function () { $('team').classList.toggle('open'); });
+    $('chan-toggle').addEventListener('click', function () { document.querySelector('.channels').classList.toggle('open'); });
 
     $('rule-add').addEventListener('click', function () {
       var v = $('rule-input').value.trim();
