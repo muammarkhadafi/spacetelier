@@ -6,17 +6,17 @@
 
   /* ================= Definisi seat ================= */
   var SEATS = [
-    { id: 'coordinator', name: 'Coordinator', alias: ['coordinator', 'koordinator'], role: 'Koordinator', short: 'Koordinator', desc: 'Membagi pesan, mendelegasikan ke seat yang tepat, merangkum 2-3 baris tanpa mengulang hasil.', color: '#7c6cff', model: 'gemini-2.5-flash', limit: 50000, rate: 0.30 },
-    { id: 'planner', name: 'Planner', alias: ['planner', 'perencana'], role: 'Perencana', short: 'Perencana', desc: 'Mengubah ide menjadi langkah konkret dan checklist.', color: '#38bdf8', model: 'gemini-2.5-flash', limit: 50000, rate: 0.30 },
-    { id: 'coder', name: 'Coder', alias: ['coder'], role: 'Coder', short: 'Coder', desc: 'TypeScript. Dry-run dulu secara default; live hanya dengan --live.', color: '#34d399', model: 'gemini-2.5-pro', limit: 80000, rate: 0.30 },
-    { id: 'reviewer', name: 'Reviewer', alias: ['reviewer', 'peninjau'], role: 'Peninjau', short: 'Peninjau', desc: 'Mencari bug, risiko keamanan, dan klaim tanpa dasar.', color: '#f87171', model: 'gemini-2.5-pro', limit: 50000, rate: 0.30 },
-    { id: 'visual', name: 'Visual', alias: ['visual'], role: 'Visual', short: 'Visual', desc: 'Mockup dan prompt gambar.', color: '#f472b6', model: 'gemini-2.5-flash', limit: 50000, rate: 0.30 },
-    { id: 'scout', name: 'Scout', alias: ['scout'], role: 'Scout', short: 'Scout', desc: 'Mencari hackathon dan peluang. Setiap hasil wajib ada link sumber, deadline, dan cek eligibility.', color: '#fbbf24', model: 'gemini-2.5-flash', limit: 50000, rate: 0.30 },
-    { id: 'copywriter', name: 'Copywriter', alias: ['copywriter'], role: 'Copywriter', short: 'Copywriter', desc: 'Draft postingan sosial.', color: '#a78bfa', model: 'gemini-2.5-flash', limit: 50000, rate: 0.30 },
-    { id: 'news', name: 'News', alias: ['news'], role: 'News', short: 'News', desc: 'Berita crypto dan teknologi harian dengan link sumber asli.', color: '#22d3ee', model: 'gemini-2.5-flash-lite', limit: 50000, rate: 0.30 }
+    { id: 'coordinator', name: 'Coordinator', alias: ['coordinator', 'koordinator'], role: 'Koordinator', short: 'Koordinator', desc: 'Membagi pesan, mendelegasikan ke seat yang tepat, merangkum 2-3 baris tanpa mengulang hasil.', color: '#7c6cff', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'planner', name: 'Planner', alias: ['planner', 'perencana'], role: 'Perencana', short: 'Perencana', desc: 'Mengubah ide menjadi langkah konkret dan checklist.', color: '#38bdf8', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'coder', name: 'Coder', alias: ['coder'], role: 'Coder', short: 'Coder', desc: 'TypeScript. Dry-run dulu secara default; live hanya dengan --live.', color: '#34d399', model: 'gemini-3.5-flash', limit: 80000, rate: 0.30 },
+    { id: 'reviewer', name: 'Reviewer', alias: ['reviewer', 'peninjau'], role: 'Peninjau', short: 'Peninjau', desc: 'Mencari bug, risiko keamanan, dan klaim tanpa dasar.', color: '#f87171', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'visual', name: 'Visual', alias: ['visual'], role: 'Visual', short: 'Visual', desc: 'Mockup dan prompt gambar.', color: '#f472b6', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'scout', name: 'Scout', alias: ['scout'], role: 'Scout', short: 'Scout', desc: 'Mencari hackathon dan peluang. Setiap hasil wajib ada link sumber, deadline, dan cek eligibility.', color: '#fbbf24', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'copywriter', name: 'Copywriter', alias: ['copywriter'], role: 'Copywriter', short: 'Copywriter', desc: 'Draft postingan sosial.', color: '#a78bfa', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'news', name: 'News', alias: ['news'], role: 'News', short: 'News', desc: 'Berita crypto dan teknologi harian dengan link sumber asli.', color: '#22d3ee', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 }
   ];
 
-  var MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash'];
+  var MODELS = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
   var JOBS = [
     { channel: 'toko-cat-short', owner: 'visual', status: 'Berjalan', progress: 60 },
@@ -116,6 +116,17 @@
   }
 
   var state = loadState();
+
+  /* Migrasi: model Gemini 2.5/2.0/1.5 sudah tidak tersedia untuk pengguna baru (404).
+     Pengaturan tersimpan di localStorage masih memegang nama lama, jadi petakan ke
+     gemini-3.5-flash yang terbukti jalan. Sekali jalan, lalu simpan. */
+  var RETIRED_MODELS = { 'gemini-2.5-flash': 1, 'gemini-2.5-flash-lite': 1, 'gemini-2.5-pro': 1, 'gemini-2.0-flash': 1, 'gemini-1.5-pro': 1, 'gemini-1.5-flash': 1 };
+  var migrated = false;
+  SEATS.forEach(function (s) {
+    var cur = state.seats[s.id] && state.seats[s.id].model;
+    if (cur && RETIRED_MODELS[cur]) { state.seats[s.id].model = 'gemini-3.5-flash'; migrated = true; }
+  });
+  if (migrated) saveState();
 
   /* Reset pemakaian harian kalau sudah ganti hari */
   if (state.lastDay !== todayStr()) {
