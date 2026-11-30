@@ -18,6 +18,9 @@
 
   var MODELS = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
+  /* Model Groq gratis (tanpa kartu kredit): 30 req/menit, 1.000 req/hari, 200.000 token/hari per model. */
+  var GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+
   var JOBS = [
     { channel: 'toko-cat-short', owner: 'visual', status: 'Berjalan', progress: 60 },
     { channel: 'gayo-coffee', owner: 'scout', status: 'Menunggu balasan buyer', progress: 40 },
@@ -71,14 +74,14 @@
     var now = Date.now();
     var seats = {};
     SEATS.forEach(function (s) {
-      seats[s.id] = { model: s.model, provider: 'gemini', limit: s.limit, rate: s.rate, used: 0, usedCost: 0, busy: false };
+      seats[s.id] = { model: 'openai/gpt-oss-120b', provider: 'groq', limit: s.limit, rate: 0, used: 0, usedCost: 0, busy: false };
     });
     return {
       version: 1,
       lastDay: todayStr(),
       currentView: 'home',
       currentChannel: 'general',
-      settings: { apiKey: '' },
+      settings: { apiKey: '', groqKey: '', groqMigrated: true },
       seats: seats,
       queue: [],
       drafts: {},
@@ -126,6 +129,18 @@
     var cur = state.seats[s.id] && state.seats[s.id].model;
     if (cur && RETIRED_MODELS[cur]) { state.seats[s.id].model = 'gemini-3.5-flash'; migrated = true; }
   });
+  /* Groq jadi provider bawaan tim (dipilih Pete 1 Des 2026). Pengaturan lama
+     yang masih Gemini dipindah sekali saja ke Groq + gpt-oss-120b. */
+  if (!state.settings) state.settings = {};
+  if (typeof state.settings.groqKey !== 'string') { state.settings.groqKey = ''; migrated = true; }
+  if (!state.settings.groqMigrated) {
+    SEATS.forEach(function (s) {
+      var st = state.seats[s.id];
+      if (st) { st.provider = 'groq'; st.model = 'openai/gpt-oss-120b'; st.rate = 0; }
+    });
+    state.settings.groqMigrated = true;
+    migrated = true;
+  }
   if (migrated) saveState();
 
   /* Reset pemakaian harian kalau sudah ganti hari */
@@ -305,9 +320,9 @@
       '\n\nJangan pernah mengarang angka, sumber, atau fakta. Kalau tidak tahu atau tidak menemukan, katakan begitu.';
   }
 
-  function geminiCall(def, systemText, userText) {
+  function geminiCall(seat, systemText, userText) {
     var key = state.settings.apiKey;
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(def.model) + ':generateContent?key=' + encodeURIComponent(key);
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(seat.model) + ':generateContent?key=' + encodeURIComponent(key);
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -329,7 +344,54 @@
     });
   }
 
+  /* Groq memakai format chat completions yang kompatibel dengan OpenAI:
+     POST https://api.groq.com/openai/v1/chat/completions, auth Bearer. */
+  function groqCall(seat, systemText, userText) {
+    var key = state.settings.groqKey;
+    var url = 'https://api.groq.com/openai/v1/chat/completions';
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model: seat.model,
+        messages: [
+          { role: 'system', content: systemText },
+          { role: 'user', content: userText }
+        ]
+      })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) {
+          var msg = (data && data.error && data.error.message) ? data.error.message : 'HTTP ' + res.status;
+          throw new Error('API ' + res.status + ': ' + msg);
+        }
+        var text = '';
+        try { text = data.choices[0].message.content || ''; } catch (e) { text = ''; }
+        var u = data.usage || {};
+        return { text: text, promptTokens: u.prompt_tokens || 0, candidatesTokens: u.completion_tokens || 0, totalTokens: u.total_tokens || 0 };
+      });
+    });
+  }
+
+  function seatKey(seatId) {
+    var s = state.seats[seatId];
+    return s && s.provider === 'groq' ? (state.settings.groqKey || '') : (state.settings.apiKey || '');
+  }
+
+  /* Groq paket gratis = $0, jadi biaya yang dicatat selalu 0. */
+  function seatRate(s) { return s.provider === 'groq' ? 0 : s.rate; }
+
+  /* Panggil provider yang dipilih seat itu (dulu selalu Gemini, dan model
+     Settings sempat tidak terpakai karena call memakai definisi statis). */
+  function callSeat(def, systemText, userText) {
+    var s = state.seats[def.id];
+    if (s.provider === 'groq') return groqCall(s, systemText, userText);
+    return geminiCall(s, systemText, userText);
+  }
+
   function noKeyText(def) {
+    var s = state.seats[def.id];
+    if (s.provider === 'groq') return def.name + ' belum bisa menjawab: kunci API Groq belum diatur.\n\nAtur di Settings → Kunci API Groq, lalu kirim ulang pesanmu. Tanpa kunci, aku tidak mengarang jawaban.';
     return def.name + ' belum bisa menjawab: kunci API Gemini belum diatur.\n\nAtur di Settings → Kunci API Gemini, lalu kirim ulang pesanmu. Tanpa kunci, aku tidak mengarang jawaban.';
   }
   function limitText(def) {
@@ -355,7 +417,7 @@
       toast('Seat ' + def.name + ' sedang sibuk — pesanmu masuk antrean.');
       return;
     }
-    if (!state.settings.apiKey) {
+    if (!seatKey(def.id)) {
       var nk = noKeyText(def);
       addMessage(channelId, { author: def.name, seat: def.id, text: nk });
       if (opts.onDone) opts.onDone({ ok: false, reason: 'nokey', text: nk });
@@ -367,9 +429,9 @@
     renderTeam();
     setTyping(def.name + ' sedang mengetik…');
 
-    geminiCall(def, systemPromptFor(def), userText).then(function (res) {
+    callSeat(def, systemPromptFor(def), userText).then(function (res) {
       s.used += res.totalTokens;
-      s.usedCost += res.totalTokens / 1000000 * s.rate;
+      s.usedCost += res.totalTokens / 1000000 * seatRate(s);
       s.busy = false;
       saveState();
       setTyping(null);
@@ -478,11 +540,11 @@
   function coordinatorSummary(d) {
     var def = seatDef('coordinator');
     var s = state.seats.coordinator;
-    if (!state.settings.apiKey || s.used >= s.limit) {
+    if (!seatKey('coordinator') || s.used >= s.limit) {
       var names = d.replies.length ? d.replies.map(function (r) { return seatDef(r.seatId).name; }).join(' dan ') : 'seat yang ditugaskan';
       var txt;
-      if (!state.settings.apiKey) {
-        txt = 'Ringkasan: aku sudah mendelegasikan ke ' + names + ', tapi mereka belum bisa menjawab karena kunci API Gemini belum diatur. Atur kunci di Settings, lalu kirim ulang pesanmu.';
+      if (!seatKey('coordinator')) {
+        txt = 'Ringkasan: aku sudah mendelegasikan ke ' + names + ', tapi mereka belum bisa menjawab karena kunci API ' + (s.provider === 'groq' ? 'Groq' : 'Gemini') + ' belum diatur. Atur kunci di Settings, lalu kirim ulang pesanmu.';
       } else {
         txt = 'Ringkasan: ' + names + ' sudah menangani pesanmu. Aku tidak bisa merangkum lewat API karena batas harian Coordinator tercapai.';
       }
@@ -496,9 +558,9 @@
     saveState();
     renderTeam();
     setTyping('Coordinator sedang merangkum…');
-    geminiCall(def, systemPromptFor(def), prompt).then(function (res) {
+    callSeat(def, systemPromptFor(def), prompt).then(function (res) {
       s.used += res.totalTokens;
-      s.usedCost += res.totalTokens / 1000000 * s.rate;
+      s.usedCost += res.totalTokens / 1000000 * seatRate(s);
       s.busy = false;
       saveState();
       setTyping(null);
@@ -577,7 +639,7 @@
     $('image-prompt').value = '';
     var def = seatDef('visual');
     var channelId = state.currentChannel;
-    if (!state.settings.apiKey) {
+    if (!seatKey('visual')) {
       var local = 'Prompt gambar (draft dari Visual):\n"' + desc + '"\n\nGaya: dark mode, kontras tinggi, detail tajam, komposisi bersih, tanpa teks di dalam gambar.\n\nCatatan: rendering gambar belum terhubung ke model gambar apa pun, jadi yang bisa Visual berikan sekarang baru prompt-nya. Salin prompt ini ke generator gambarmu.';
       addMessage(channelId, { author: 'Visual', seat: 'visual', text: local });
       return;
@@ -589,9 +651,9 @@
     saveState();
     renderTeam();
     setTyping('Visual sedang menyusun prompt…');
-    geminiCall(def, systemPromptFor(def), 'Kembangkan deskripsi berikut menjadi satu image prompt yang detail dan siap pakai, dalam Bahasa Inggris, satu paragraf: "' + desc + '". Jangan mengarang elemen yang tidak diminta.').then(function (res) {
+    callSeat(def, systemPromptFor(def), 'Kembangkan deskripsi berikut menjadi satu image prompt yang detail dan siap pakai, dalam Bahasa Inggris, satu paragraf: "' + desc + '". Jangan mengarang elemen yang tidak diminta.').then(function (res) {
       s.used += res.totalTokens;
-      s.usedCost += res.totalTokens / 1000000 * s.rate;
+      s.usedCost += res.totalTokens / 1000000 * seatRate(s);
       s.busy = false;
       saveState();
       setTyping(null);
@@ -744,11 +806,21 @@
   }
 
   /* ================= Settings ================= */
+  function modelOptionsFor(s) {
+    var list = s.provider === 'groq' ? GROQ_MODELS : MODELS;
+    if (list.indexOf(s.model) === -1) list = [s.model].concat(list);
+    return list.map(function (m) { return '<option value="' + m + '"' + (s.model === m ? ' selected' : '') + '>' + m + '</option>'; }).join('');
+  }
+
   function renderSettings() {
     $('api-key').value = state.settings.apiKey || '';
     $('api-key-status').textContent = state.settings.apiKey
       ? 'Kunci tersimpan di browser ini (' + state.settings.apiKey.length + ' karakter). Tidak pernah dikirim ke mana pun kecuali ke Google saat seat menjawab.'
       : 'Belum ada kunci. Tanpa kunci, seat hanya membalas bahwa kunci belum diatur.';
+    $('groq-key').value = state.settings.groqKey || '';
+    $('groq-key-status').textContent = state.settings.groqKey
+      ? 'Kunci tersimpan di browser ini (' + state.settings.groqKey.length + ' karakter). Tidak pernah dikirim ke mana pun kecuali ke Groq saat seat menjawab.'
+      : 'Belum ada kunci. Tanpa kunci Groq, seat yang provider-nya Groq hanya membalas bahwa kunci belum diatur.';
     var box = $('seat-settings');
     box.innerHTML = '';
     SEATS.forEach(function (def) {
@@ -759,11 +831,12 @@
         '<div class="seat-name">' + esc(def.name) + '<span>' + esc(def.role) + '</span></div>' +
         '<div><label>Provider</label><select data-f="provider" data-seat="' + def.id + '">' +
           '<option value="gemini"' + (s.provider === 'gemini' ? ' selected' : '') + '>Gemini</option>' +
+          '<option value="groq"' + (s.provider === 'groq' ? ' selected' : '') + '>Groq</option>' +
           '<option value="openai" disabled>OpenAI (segera)</option>' +
           '<option value="anthropic" disabled>Anthropic (segera)</option>' +
         '</select></div>' +
         '<div><label>Model</label><select data-f="model" data-seat="' + def.id + '">' +
-          MODELS.map(function (m) { return '<option value="' + m + '"' + (s.model === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') +
+          modelOptionsFor(s) +
         '</select></div>' +
         '<div><label>Batas token / hari</label><input type="number" min="0" step="1000" data-f="limit" data-seat="' + def.id + '" value="' + s.limit + '"></div>' +
         '<div><label>Tarif $ / 1 jt token</label><input type="number" min="0" step="0.01" data-f="rate" data-seat="' + def.id + '" value="' + s.rate + '"></div>';
@@ -773,6 +846,7 @@
 
   function saveSettings() {
     state.settings.apiKey = $('api-key').value.trim();
+    state.settings.groqKey = $('groq-key').value.trim();
     document.querySelectorAll('#seat-settings [data-f]').forEach(function (el) {
       var seat = state.seats[el.dataset.seat];
       if (!seat) return;
@@ -780,6 +854,11 @@
       if (el.dataset.f === 'provider') seat.provider = el.value;
       if (el.dataset.f === 'limit') seat.limit = Math.max(0, parseInt(el.value, 10) || 0);
       if (el.dataset.f === 'rate') seat.rate = Math.max(0, parseFloat(el.value) || 0);
+    });
+    SEATS.forEach(function (d) {
+      var seat = state.seats[d.id];
+      if (seat.provider === 'groq' && GROQ_MODELS.indexOf(seat.model) === -1) { seat.model = 'openai/gpt-oss-120b'; seat.rate = 0; }
+      if (seat.provider === 'gemini' && MODELS.indexOf(seat.model) === -1) { seat.model = 'gemini-3.5-flash'; seat.rate = 0.30; }
     });
     saveState();
     renderSettings();
@@ -867,6 +946,9 @@
 
     $('api-key-show').addEventListener('change', function (e) {
       $('api-key').type = e.target.checked ? 'text' : 'password';
+    });
+    $('groq-key-show').addEventListener('change', function (e) {
+      $('groq-key').type = e.target.checked ? 'text' : 'password';
     });
     $('settings-save').addEventListener('click', saveSettings);
     $('settings-reset').addEventListener('click', function () {

@@ -136,8 +136,17 @@
           <p class="muted small">Dapatkan kunci gratis di Google AI Studio. Seat memanggil generativelanguage.googleapis.com langsung dari browser ini.</p>
         </div>
         <div class="settings-card">
+          <h2>Kunci API Groq</h2>
+          <div class="field-row">
+            <input id="groq-key" type="password" placeholder="Masukkan kunci API Groq (gsk_...)" autocomplete="off">
+            <label class="check"><input id="groq-key-show" type="checkbox"> Tampilkan</label>
+          </div>
+          <p id="groq-key-status" class="muted small"></p>
+          <p class="muted small">Dapatkan kunci gratis di console.groq.com (tanpa kartu kredit). Paket gratis: 1.000 request dan 200.000 token per hari per model. Seat memanggil api.groq.com langsung dari browser ini.</p>
+        </div>
+        <div class="settings-card">
           <h2>Model &amp; batas per seat</h2>
-          <p class="muted small">Tiap seat bisa memakai model berbeda. Batas token harian dihitung per hari (reset tengah malam). Tarif dipakai hanya untuk estimasi biaya.</p>
+          <p class="muted small">Tiap seat bisa memakai provider dan model berbeda. Groq gratis, jadi tarifnya $0. Batas token harian dihitung per hari (reset tengah malam). Tarif dipakai hanya untuk estimasi biaya.</p>
           <div id="seat-settings"></div>
         </div>
         <button id="settings-save" class="btn primary">Simpan pengaturan</button>
