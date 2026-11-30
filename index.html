@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPACETELIER — 8 Seat AI Team</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <nav id="sidebar" aria-label="Navigasi utama">
+    <div class="logo" title="SPACETELIER">S</div>
+    <button class="nav-btn active" data-view="home" title="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" data-view="chat" title="Chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Chat</span>
+    </button>
+    <button class="nav-btn" data-view="jobs" title="Jobs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+      <span>Jobs</span>
+    </button>
+    <button class="nav-btn" data-view="approvals" title="Approvals">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span>Approvals</span>
+      <span id="approval-badge" class="badge hidden">0</span>
+    </button>
+    <button class="nav-btn" data-view="memory" title="Memory">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      <span>Memory</span>
+    </button>
+    <button class="nav-btn" data-view="settings" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+    <div class="side-foot">
+      <div class="avatar me" title="Pete — Owner">P</div>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- ============ CHAT ============ -->
+    <section id="view-chat" class="view">
+      <div class="channels">
+        <div class="server-head"><strong>SPACETELIER</strong><span>workspace Pete</span></div>
+        <div class="chan-group">CHANNEL</div>
+        <div id="channel-list"></div>
+        <div class="me-card">
+          <div class="avatar me">P</div>
+          <div class="me-info"><strong>Pete</strong><span>Owner</span></div>
+          <span class="dot online" title="Online"></span>
+        </div>
+      </div>
+      <div class="chat">
+        <header class="chat-head">
+          <div class="chan-title"><span id="channel-title">#general</span><span id="channel-topic" class="topic"></span></div>
+          <button id="team-toggle" class="icon-btn" title="Panel tim">Tim</button>
+        </header>
+        <div id="messages" class="messages"></div>
+        <div id="typing" class="typing hidden"></div>
+        <div id="queue-bar" class="queue-bar hidden"></div>
+        <div class="quick">
+          <button id="btn-mention" class="quick-btn">@Seat</button>
+          <button id="btn-progress" class="quick-btn">Ask Progress</button>
+          <button id="btn-image" class="quick-btn">Make Image</button>
+          <button id="btn-summary" class="quick-btn">Task Summary</button>
+        </div>
+        <div class="composer">
+          <div id="mention-picker" class="mention-picker hidden"></div>
+          <textarea id="input" rows="1" placeholder="Tulis pesan... @Nama untuk bicara ke satu seat"></textarea>
+          <button id="send" title="Kirim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+        <div class="composer-hint">Pesan tersimpan otomatis di browser ini. Tanpa @, Coordinator yang mendelegasikan.</div>
+      </div>
+    </section>
+
+    <!-- ============ HOME ============ -->
+    <section id="view-home" class="view active">
+      <div class="page">
+        <h1>Home</h1>
+        <p class="muted">Ringkasan hari ini di SPACETELIER.</p>
+        <div id="home-stats" class="stat-grid"></div>
+        <h2>Aktivitas terakhir</h2>
+        <div id="home-recent" class="recent-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ JOBS ============ -->
+    <section id="view-jobs" class="view">
+      <div class="page">
+        <h1>Jobs</h1>
+        <p class="muted">Satu channel per job. Klik job untuk membuka channel-nya di Chat.</p>
+        <div id="job-list" class="job-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ APPROVALS ============ -->
+    <section id="view-approvals" class="view">
+      <div class="page">
+        <h1>Approval Queue</h1>
+        <p class="muted">Tidak ada posting, pengiriman, pembayaran, atau penghapusan tanpa persetujuanmu. Aksi LIVE butuh peringatan merah dan ketik LIVE untuk konfirmasi.</p>
+        <div id="approval-list" class="approval-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ MEMORY ============ -->
+    <section id="view-memory" class="view">
+      <div class="page">
+        <h1>Core Memory</h1>
+        <p class="muted">Aturan yang diikuti semua seat di setiap jawaban. Aturan ini juga dimasukkan ke system prompt tiap seat.</p>
+        <div id="rule-list" class="rule-list"></div>
+        <div class="rule-add">
+          <input id="rule-input" type="text" placeholder="Tulis aturan baru..." maxlength="300">
+          <button id="rule-add" class="btn primary">Tambah aturan</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section id="view-settings" class="view">
+      <div class="page">
+        <h1>Settings</h1>
+        <p class="muted">Kunci API hanya disimpan di localStorage browser ini. Tidak pernah ditulis ke file atau repo, dan tidak pernah ditampilkan di chat.</p>
+        <div class="settings-card">
+          <h2>Kunci API Gemini</h2>
+          <div class="field-row">
+            <input id="api-key" type="password" placeholder="Masukkan kunci API Gemini (AIza...)" autocomplete="off">
+            <label class="check"><input id="api-key-show" type="checkbox"> Tampilkan</label>
+          </div>
+          <p id="api-key-status" class="muted small"></p>
+          <p class="muted small">Dapatkan kunci gratis di Google AI Studio. Seat memanggil generativelanguage.googleapis.com langsung dari browser ini.</p>
+        </div>
+        <div class="settings-card">
+          <h2>Model &amp; batas per seat</h2>
+          <p class="muted small">Tiap seat bisa memakai model berbeda. Batas token harian dihitung per hari (reset tengah malam). Tarif dipakai hanya untuk estimasi biaya.</p>
+          <div id="seat-settings"></div>
+        </div>
+        <button id="settings-save" class="btn primary">Simpan pengaturan</button>
+        <button id="settings-reset" class="btn ghost">Reset semua data (pesan, antrean, pemakaian)</button>
+      </div>
+    </section>
+  </main>
+
+  <aside id="team">
+    <div class="team-head"><strong>Tim</strong><span id="team-count">8 seat</span></div>
+    <div id="seat-list"></div>
+    <div class="team-foot"><span id="team-tokens">0 token hari ini</span></div>
+  </aside>
+</div>
+
+<!-- ============ MODAL LIVE ============ -->
+<div id="live-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h3 class="danger-title">PERINGATAN — AKSI LIVE</h3>
+    <p id="live-text"></p>
+    <p class="danger-text">Aksi ini langsung berjalan di dunia nyata (posting / kirim / bayar). Keputusan ini dicatat dan tidak bisa dibatalkan dari sini.</p>
+    <label for="live-input">Ketik <code>LIVE</code> untuk mengonfirmasi:</label>
+    <input id="live-input" type="text" autocomplete="off" placeholder="LIVE">
+    <div class="modal-actions">
+      <button id="live-cancel" class="btn ghost">Batal</button>
+      <button id="live-confirm" class="btn danger" disabled>Konfirmasi LIVE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL IMAGE ============ -->
+<div id="image-modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <h3>Make Image — Visual</h3>
+    <p class="muted">Visual akan menyusun prompt gambar dari deskripsimu. Rendering gambar belum terhubung ke model gambar apa pun, jadi yang diberikan sekarang baru prompt-nya.</p>
+    <label for="image-prompt">Deskripsi gambar:</label>
+    <textarea id="image-prompt" rows="3" placeholder="Contoh: mockup landing page SPACETELIER, dark mode, 3 panel..."></textarea>
+    <div class="modal-actions">
+      <button id="image-cancel" class="btn ghost">Batal</button>
+      <button id="image-confirm" class="btn primary">Minta Visual</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<noscript><p style="padding:20px">SPACETELIER butuh JavaScript.</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>
