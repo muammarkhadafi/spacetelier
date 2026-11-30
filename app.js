@@ -6,7 +6,7 @@
 
   /* ================= Definisi seat ================= */
   var SEATS = [
-    { id: 'coordinator', name: 'Coordinator', alias: ['coordinator', 'koordinator'], role: 'Koordinator', short: 'Koordinator', desc: 'Membagi pesan, mendelegasikan ke seat yang tepat, merangkum 2-3 baris tanpa mengulang hasil.', color: '#7c6cff', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
+    { id: 'coordinator', name: 'Coordinator', alias: ['coordinator', 'koordinator'], role: 'Koordinator', short: 'Koordinator', desc: 'Manajer tim: bagi tugas ke seat yang tepat, lapor hasil singkat tanpa mengulang kata-kata owner.', color: '#7c6cff', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
     { id: 'planner', name: 'Planner', alias: ['planner', 'perencana'], role: 'Perencana', short: 'Perencana', desc: 'Mengubah ide menjadi langkah konkret dan checklist.', color: '#38bdf8', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
     { id: 'coder', name: 'Coder', alias: ['coder'], role: 'Coder', short: 'Coder', desc: 'TypeScript. Dry-run dulu secara default; live hanya dengan --live.', color: '#34d399', model: 'gemini-3.5-flash', limit: 80000, rate: 0.30 },
     { id: 'reviewer', name: 'Reviewer', alias: ['reviewer', 'peninjau'], role: 'Peninjau', short: 'Peninjau', desc: 'Mencari bug, risiko keamanan, dan klaim tanpa dasar.', color: '#f87171', model: 'gemini-3.5-flash', limit: 50000, rate: 0.30 },
@@ -315,7 +315,11 @@
   /* ================= Gemini API ================= */
   function systemPromptFor(def) {
     var rules = state.rules.map(function (r, i) { return (i + 1) + '. ' + r.text; }).join('\n');
-    return 'Kamu adalah ' + def.name + ' (' + def.role + ') di SPACETELIER, tim AI milik Pete. Jawab dalam Bahasa Indonesia, ringkas dan langsung ke inti. Peranmu: ' + def.desc +
+    var extra = '';
+    if (def.id === 'coordinator') {
+      extra = '\n\nCara kerja kamu sebagai manajer tim: jangan pernah mengulang kata-kata owner atau mengutip pesannya kembali; pakai kata-katamu sendiri. Terima tugas, bagi ke seat yang tepat, laporkan hasilnya saja. Kalau tugas kurang jelas, tanya satu hal yang spesifik, jangan mengulang seluruh permintaan. Nada: ringkas dan tegas, seperti manajer yang sibuk, bukan seperti sekretaris yang mendikte.';
+    }
+    return 'Kamu adalah ' + def.name + ' (' + def.role + ') di SPACETELIER, tim AI milik Pete. Jawab dalam Bahasa Indonesia, ringkas dan langsung ke inti. Peranmu: ' + def.desc + extra +
       '\n\nCore Memory — aturan yang selalu kamu ikuti:\n' + rules +
       '\n\nJangan pernah mengarang angka, sumber, atau fakta. Kalau tidak tahu atau tidak menemukan, katakan begitu.';
   }
@@ -516,8 +520,8 @@
     var d = { id: uid(), channelId: channelId, userText: userText, pending: {}, replies: [] };
     seatIds.forEach(function (id) { d.pending[id] = true; });
     delegations[d.id] = d;
-    var steps = seatIds.map(function (id, i) { return (i + 1) + '. ' + seatDef(id).name + ' — ' + shortTask(id); }).join('\n');
-    addMessage(channelId, { author: 'Coordinator', seat: 'coordinator', text: 'Delegasi untuk pesanmu:\n' + steps + '\nAku rangkum hasilnya setelah semua seat selesai.', kind: 'delegation' });
+    var steps = seatIds.map(function (id) { return seatDef(id).name + ' (' + shortTask(id) + ')'; }).join(', ');
+    addMessage(channelId, { author: 'Coordinator', seat: 'coordinator', text: 'Siap, udah aku bagi ke ' + steps + '. Aku rangkum begitu mereka selesai.', kind: 'delegation' });
     seatIds.forEach(function (id) {
       respondSeat(seatDef(id), userText, channelId, {
         delegationId: d.id,
@@ -552,8 +556,7 @@
       return;
     }
     var repliesText = d.replies.map(function (r) { return seatDef(r.seatId).name + ': ' + r.text; }).join('\n---\n');
-    var prompt = 'Pesan owner: "' + d.userText + '"\n\nJawaban seat:\n' + repliesText +
-      '\n\nBuat rangkuman 2-3 baris: apa yang sudah dikerjakan tiap seat dan langkah berikut. Jangan mengulang isi jawaban seat.';
+    var prompt = 'Rangkum hasil kerja seat berikut jadi 2-3 baris, dengan kata-katamu sendiri. Sebut hasil tiap seat dan satu langkah berikut. Jangan mengutip pesan owner atau jawaban seat kata per kata.\n\n' + repliesText;
     s.busy = true;
     saveState();
     renderTeam();
