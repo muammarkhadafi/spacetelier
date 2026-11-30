@@ -379,6 +379,17 @@
       if (opts.onDone) opts.onDone({ ok: true, text: reply });
       processQueue(def.id);
     }).catch(function (err) {
+      // Jaringan sempat putus ("Load failed" di Safari) — coba sekali lagi sebelum menyerah.
+      var net = /load failed|failed to fetch|networkerror|network request failed/i.test(err.message || '') || err.name === 'TypeError';
+      if (net && !opts.retried) {
+        opts.retried = true;
+        s.busy = false;
+        saveState();
+        setTyping(null);
+        renderTeam();
+        setTimeout(function () { respondSeat(def, userText, channelId, opts); }, 2000);
+        return;
+      }
       s.busy = false;
       saveState();
       setTyping(null);
