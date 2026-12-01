@@ -502,6 +502,31 @@
     return picks.slice(0, 2);
   }
 
+  /* Sapaan/basa-basi: manajer yang baik tidak membagi tugas untuk ucapan
+     "halo". Pesan seperti ini dijawab langsung Coordinator satu baris,
+     tanpa delegasi dan tanpa rangkuman. */
+  function isSmallTalk(text) {
+    var t = text.toLowerCase().replace(/[.!?…]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return true;
+    if (t.split(' ').length > 6) return false;
+    var greeting = /^(halo|hai|hi|hello|hey|selamat pagi|selamat siang|selamat sore|selamat malam|pagi|siang|sore|malam|assalamualaikum|selamat datang)\b/;
+    if (greeting.test(t)) {
+      var rest = t.replace(greeting, '').trim().replace(/^(semua|guys|tim|teman-teman|teman teman|all)\b/, '').trim();
+      if (rest === '') return true;
+    }
+    if (/^(makasih|terima kasih|thanks|thank you|thx|oke|ok|okay|sip|siap|lanjut|gas|yoi|yup|iya|ya|betul|mantap|bagus|baik|dadah|bye|sampai jumpa)$/.test(t)) return true;
+    if (/^(ok|oke|sip|siap|gas|lanjut|mantap|yoi|yup)\s+(gas|ya|deh|dong|yuk|bro)$/.test(t)) return true;
+    return false;
+  }
+
+  /* Balasan seat yang isinya cuma sapaan/tawaran bantuan, bukan hasil kerja.
+     Merangkum ini cuma menghasilkan narasi ulang obrolan. */
+  function isTrivialReply(text) {
+    var t = (text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (t.length > 160) return false;
+    return /(halo|hai|hello|ada yang (dapat|bisa) saya bantu|siap membantu|bisa saya bantu|selamat (pagi|siang|sore|malam)|apa kabar|dengan senang hati)/.test(t);
+  }
+
   function shortTask(seatId) {
     var map = {
       scout: 'mencari peluang / buyer terkait',
@@ -542,6 +567,14 @@
   }
 
   function coordinatorSummary(d) {
+    if (!d.replies.length) {
+      addMessage(d.channelId, { author: 'Coordinator', seat: 'coordinator', text: 'Semua seat gagal menjawab. Coba kirim ulang pesannya.' });
+      return;
+    }
+    if (d.replies.every(function (r) { return isTrivialReply(r.text); })) {
+      addMessage(d.channelId, { author: 'Coordinator', seat: 'coordinator', text: 'Dicatat, tadi bukan tugas jadi tidak ada yang dikerjakan. Kirim tugasnya kalau sudah siap.' });
+      return;
+    }
     var def = seatDef('coordinator');
     var s = state.seats.coordinator;
     if (!seatKey('coordinator') || s.used >= s.limit) {
@@ -594,6 +627,8 @@
     var mentioned = findMentions(text);
     if (mentioned.length) {
       respondSeat(seatDef(mentioned[0]), text, channelId, {});
+    } else if (isSmallTalk(text)) {
+      respondSeat(seatDef('coordinator'), '[Ini hanya sapaan atau basa-basi dari owner, bukan tugas. Balas singkat satu baris saja dengan kata-katamu sendiri. Jangan delegasikan ke seat lain dan jangan merangkum apa pun.]\n' + text, channelId, {});
     } else {
       startDelegation(channelId, text, pickSeats(text));
     }
